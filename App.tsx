@@ -390,7 +390,7 @@ export default function App() {
             cacheEnabled={true}
             cacheMode="LOAD_DEFAULT"
             pullToRefreshEnabled={false}
-            accessibilityLabel="Quran Ambience App"
+            accessibilityLabel="Peaceful Quran App"
           />
 
           {/* Loading overlay */}
@@ -432,7 +432,7 @@ export default function App() {
                   marginBottom: 24,
                   letterSpacing: 0.5,
                 }}>
-                Quran Ambience
+                Peaceful Quran
               </Text>
               <ActivityIndicator size="large" color={themeAccentColor} />
             </View>

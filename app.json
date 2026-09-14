@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Quran Ambience",
-    "slug": "quran-ambience",
+    "name": "Peaceful Quran",
+    "slug": "peaceful-quran",
     "version": "1.0.0",
     "web": {
       "favicon": "./assets/favicon.png",
@@ -23,7 +23,9 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": true,
       "backgroundColor": "#f0fdfa"
@@ -35,11 +37,16 @@
       },
       "backgroundColor": "#f0fdfa",
       "package": "com.mohdhaider07.quranambience",
-      "permissions": ["android.permission.WAKE_LOCK", "android.permission.FOREGROUND_SERVICE"],
+      "permissions": [
+        "android.permission.WAKE_LOCK",
+        "android.permission.FOREGROUND_SERVICE"
+      ],
       "intentFilters": [
         {
           "action": "android.intent.action.MEDIA_BUTTON",
-          "category": ["android.intent.category.DEFAULT"]
+          "category": [
+            "android.intent.category.DEFAULT"
+          ]
         }
       ]
     },
