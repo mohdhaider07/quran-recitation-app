@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "Peaceful Quran",
-    "slug": "peaceful-quran",
-    "version": "1.0.0",
+    "slug": "quran-ambience",
+    "version": "1.0.1",
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
