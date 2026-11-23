@@ -16,16 +16,14 @@
         {
           "image": "./assets/splash.png",
           "backgroundColor": "#f0fdfa",
-          "imageWidth": 280
+          "imageWidth": 200
         }
       ]
     ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
-    "assetBundlePatterns": [
-      "**/*"
-    ],
+    "userInterfaceStyle": "light",
+    "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": true,
       "backgroundColor": "#f0fdfa"
@@ -33,20 +31,17 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#f0fdfa"
+        "backgroundImage": "./assets/adaptive-icon-background.png",
+        "monochromeImage": "./assets/adaptive-icon-monochrome.png",
+        "backgroundColor": "#0d9488"
       },
       "backgroundColor": "#f0fdfa",
       "package": "com.mohdhaider07.quranambience",
-      "permissions": [
-        "android.permission.WAKE_LOCK",
-        "android.permission.FOREGROUND_SERVICE"
-      ],
+      "permissions": ["android.permission.WAKE_LOCK", "android.permission.FOREGROUND_SERVICE"],
       "intentFilters": [
         {
           "action": "android.intent.action.MEDIA_BUTTON",
-          "category": [
-            "android.intent.category.DEFAULT"
-          ]
+          "category": ["android.intent.category.DEFAULT"]
         }
       ]
     },

@@ -1,105 +1,33 @@
 import './global.css';
 import React, { useRef, useState, useCallback } from 'react';
 import {
-  StatusBar,
-  ActivityIndicator,
   View,
   Platform,
   BackHandler,
-  Image,
-  Text,
+  StyleSheet,
   AppState,
   type AppStateStatus,
 } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
+import type { WebViewErrorEvent } from 'react-native-webview/lib/WebViewTypes';
 import { Audio } from 'expo-av';
+
+import { LaunchScreen, SPLASH_BACKGROUND } from './components/LaunchScreen';
+import { OfflineScreen } from './components/OfflineScreen';
+import { WEB_SHELL_SCRIPT } from './lib/webShellScript';
+
+// Keep the native splash up until the identical JS launch screen is ready to take over.
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const APP_URL = 'https://quran-ambience.vercel.app/';
 
-// JavaScript injected into the WebView to make it feel more app-like:
-// - Disables long-press context menus
-// - Disables text selection
-// - Disables pinch-to-zoom
-// - Hides scrollbars
-// - Prevents pull-to-refresh overscroll
-// - Listens for theme changes and posts them back to React Native
-const INJECTED_JS = `
-  (function() {
-    // Disable context menu (long-press)
-    document.addEventListener('contextmenu', function(e) {
-      e.preventDefault();
-    });
-
-    // Disable text selection & scrollbars, prevent overscroll
-    var style = document.createElement('style');
-    style.textContent = \`
-      * {
-        -webkit-user-select: none !important;
-        user-select: none !important;
-        -webkit-touch-callout: none !important;
-      }
-      input, textarea {
-        -webkit-user-select: text !important;
-        user-select: text !important;
-      }
-      ::-webkit-scrollbar {
-        display: none !important;
-      }
-      body {
-        overscroll-behavior: none !important;
-        -webkit-overflow-scrolling: touch;
-      }
-    \`;
-    document.head.appendChild(style);
-
-    // Set viewport for proper mobile rendering
-    var viewport = document.querySelector('meta[name="viewport"]');
-    if (viewport) {
-      viewport.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no');
-    }
-
-    // Notify React Native about the current active theme
-    function sendThemeUpdate() {
-      if (window.ReactNativeWebView) {
-        var body = document.body;
-        var themeKey = body.getAttribute('data-theme') || 'mint';
-        var isDark = body.classList.contains('dark') || themeKey === 'dark';
-        window.ReactNativeWebView.postMessage(JSON.stringify({
-          type: 'THEME_CHANGE',
-          theme: themeKey,
-          isDark: isDark
-        }));
-      }
-    }
-
-    // Wait for body to be ready
-    if (document.body) {
-      sendThemeUpdate();
-    } else {
-      document.addEventListener('DOMContentLoaded', sendThemeUpdate);
-    }
-
-    // Monitor theme variations dynamically via MutationObserver
-    var observer = new MutationObserver(function(mutations) {
-      mutations.forEach(function(mutation) {
-        if (mutation.attributeName === 'data-theme' || mutation.attributeName === 'class') {
-          sendThemeUpdate();
-        }
-      });
-    });
-
-    if (document.body) {
-      observer.observe(document.body, { attributes: true });
-    } else {
-      document.addEventListener('DOMContentLoaded', function() {
-        observer.observe(document.body, { attributes: true });
-      });
-    }
-
-    true;
-  })();
-`;
+/** Reveal the page this long after it finished loading if it never reports `PAGE_READY`. */
+const READY_FALLBACK_MS = 2500;
+/** Never keep the launch screen up longer than this. */
+const LAUNCH_TIMEOUT_MS = 15000;
 
 // Theme configuration mapping matching variables in globals.css
 const THEME_MAP: Record<
@@ -117,38 +45,87 @@ const THEME_MAP: Record<
 
 export default function App() {
   const webViewRef = useRef<WebView>(null);
-  const [webViewLoading, setWebViewLoading] = useState(true);
-  const [minTimeElapsed, setMinTimeElapsed] = useState(false);
+  // Whether the page has in-page history to go back to (updated from navigation events).
+  const canGoBackRef = useRef(false);
+  // Changing the key mounts a fresh WebView (retry after an error, or a crashed renderer).
+  const [webViewKey, setWebViewKey] = useState(0);
+  const [themeKey, setThemeKey] = useState('mint');
+  const theme = THEME_MAP[themeKey] ?? THEME_MAP.mint;
+  const isDarkTheme = theme.statusStyle === 'light-content';
 
-  // Enforce a minimum of 4 seconds loading duration on initial launch
-  React.useEffect(() => {
-    const timer = setTimeout(() => {
-      setMinTimeElapsed(true);
-    }, 2500);
-    return () => clearTimeout(timer);
+  // ─── Launch screen ─────────────────────────────────────────────────────────
+  // 'loading' until the website reports that it painted, 'ready' while the launch screen fades
+  // out, then 'done'. Only page loads drive this: on Android, in-page history changes (opening a
+  // drawer) also fire onLoadStart, so it must not be used to show a loading state.
+  const [launchState, setLaunchState] = useState<'loading' | 'ready' | 'done'>('loading');
+  const readyFallbackRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const markPageReady = useCallback(() => {
+    setLaunchState((state) => (state === 'loading' ? 'ready' : state));
   }, []);
 
-  const isLoading = webViewLoading || !minTimeElapsed;
+  const handleLaunchHidden = useCallback(() => setLaunchState('done'), []);
 
-  // Set defaults based on 'mint' (the default theme shown in the user's screenshot)
-  const [safeAreaColor, setSafeAreaColor] = useState('#f0fdfa');
-  const [statusBarStyle, setStatusBarStyle] = useState<'dark-content' | 'light-content'>(
-    'dark-content'
-  );
-  const [themeAccentColor, setThemeAccentColor] = useState('#0d9488');
-
-  // Handle Android hardware back button
   React.useEffect(() => {
-    if (Platform.OS === 'android') {
-      const backHandler = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (webViewRef.current) {
-          webViewRef.current.goBack();
-          return true;
-        }
-        return false;
-      });
-      return () => backHandler.remove();
-    }
+    const timer = setTimeout(markPageReady, LAUNCH_TIMEOUT_MS);
+    return () => {
+      clearTimeout(timer);
+      if (readyFallbackRef.current) clearTimeout(readyFallbackRef.current);
+    };
+  }, [markPageReady]);
+
+  const handleLoadEnd = useCallback(() => {
+    if (readyFallbackRef.current) clearTimeout(readyFallbackRef.current);
+    readyFallbackRef.current = setTimeout(markPageReady, READY_FALLBACK_MS);
+  }, [markPageReady]);
+
+  // ─── Connection errors ─────────────────────────────────────────────────────
+  const [loadError, setLoadError] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+
+  const handlePageReady = useCallback(() => {
+    markPageReady();
+    setLoadError(false);
+    setRetrying(false);
+  }, [markPageReady]);
+
+  const handleLoadError = useCallback(
+    (event: WebViewErrorEvent) => {
+      event.preventDefault(); // Show OfflineScreen instead of the default error view.
+      setLoadError(true);
+      setRetrying(false);
+      markPageReady();
+    },
+    [markPageReady]
+  );
+
+  const remountWebView = useCallback(() => {
+    canGoBackRef.current = false;
+    setWebViewKey((key) => key + 1);
+  }, []);
+
+  const retry = useCallback(() => {
+    setRetrying(true);
+    remountWebView();
+  }, [remountWebView]);
+
+  // ─── Android back button ───────────────────────────────────────────────────
+  // Go back inside the page while it has history (an open drawer adds an entry); otherwise let
+  // Android handle it, which moves the app to the background so audio keeps playing.
+  const handleNavigationStateChange = useCallback((navState: WebViewNavigation) => {
+    canGoBackRef.current = navState.canGoBack;
+  }, []);
+
+  React.useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (canGoBackRef.current && webViewRef.current) {
+        webViewRef.current.goBack();
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
   }, []);
 
   // Native Audio player refs
@@ -287,19 +264,15 @@ export default function App() {
   // ─────────────────────────────────────────────────────────────────────────
 
   // Handle message from the WebView
-  const handleMessage = async (event: any) => {
+  const handleMessage = async (event: WebViewMessageEvent) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
-      if (data.type === 'THEME_CHANGE') {
-        const themeKey = data.theme || 'mint';
-        const isDark = data.isDark;
-
+      if (data.type === 'PAGE_READY') {
+        handlePageReady();
+      } else if (data.type === 'THEME_CHANGE') {
         // Find matching theme configuration, fallback to dark/mint if unknown
-        const themeConfig = THEME_MAP[themeKey] || (isDark ? THEME_MAP.dark : THEME_MAP.mint);
-
-        setSafeAreaColor(themeConfig.bg);
-        setStatusBarStyle(themeConfig.statusStyle);
-        setThemeAccentColor(themeConfig.accent);
+        const key = data.theme || 'mint';
+        setThemeKey(THEME_MAP[key] ? key : data.isDark ? 'dark' : 'mint');
       } else if (data.type === 'WEB_READY') {
         sendSyncState();
       } else if (data.type === 'SET_PLAYLIST') {
@@ -362,15 +335,21 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <View style={{ flex: 1, backgroundColor: safeAreaColor }}>
-        <StatusBar barStyle={statusBarStyle} backgroundColor={safeAreaColor} translucent={false} />
-        <SafeAreaView style={{ flex: 1, backgroundColor: safeAreaColor }}>
+      <View style={[styles.root, { backgroundColor: theme.bg }]}>
+        <StatusBar style={isDarkTheme ? 'light' : 'dark'} />
+        <SafeAreaView style={styles.root}>
           <WebView
+            key={webViewKey}
             ref={webViewRef}
             source={{ uri: APP_URL }}
-            style={{ flex: 1, backgroundColor: safeAreaColor }}
-            injectedJavaScript={INJECTED_JS}
+            style={[styles.root, { backgroundColor: theme.bg }]}
+            injectedJavaScript={WEB_SHELL_SCRIPT}
             onMessage={handleMessage}
+            onLoadEnd={handleLoadEnd}
+            onError={handleLoadError}
+            onNavigationStateChange={handleNavigationStateChange}
+            onRenderProcessGone={remountWebView}
+            onContentProcessDidTerminate={remountWebView}
             javaScriptEnabled={true}
             domStorageEnabled={true}
             startInLoadingState={false}
@@ -382,63 +361,39 @@ export default function App() {
             showsVerticalScrollIndicator={false}
             bounces={false}
             overScrollMode="never"
-            onLoadStart={() => setWebViewLoading(true)}
-            onLoadEnd={() => setWebViewLoading(false)}
-            onShouldStartLoadWithRequest={(request) => {
-              return true;
-            }}
             cacheEnabled={true}
             cacheMode="LOAD_DEFAULT"
+            // Pull-to-refresh is provided by WEB_SHELL_SCRIPT on both platforms.
             pullToRefreshEnabled={false}
             accessibilityLabel="Peaceful Quran App"
           />
 
-          {/* Loading overlay */}
-          {isLoading && (
-            <View
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                backgroundColor: safeAreaColor,
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 999,
-              }}>
-              <View
-                style={{
-                  shadowColor: themeAccentColor,
-                  shadowOffset: { width: 0, height: 12 },
-                  shadowOpacity: 0.4,
-                  shadowRadius: 16,
-                  elevation: 16,
-                  marginBottom: 24,
-                  borderRadius: 24,
-                  backgroundColor: '#ffffff',
-                }}>
-                <Image
-                  source={require('./assets/icon.png')}
-                  style={{ width: 120, height: 120, borderRadius: 24 }}
-                  resizeMode="contain"
-                />
-              </View>
-              <Text
-                style={{
-                  fontSize: 28,
-                  fontWeight: 'bold',
-                  color: themeAccentColor,
-                  marginBottom: 24,
-                  letterSpacing: 0.5,
-                }}>
-                Peaceful Quran
-              </Text>
-              <ActivityIndicator size="large" color={themeAccentColor} />
-            </View>
-          )}
+          <OfflineScreen
+            visible={loadError}
+            retrying={retrying}
+            backgroundColor={theme.bg}
+            accentColor={theme.accent}
+            isDark={isDarkTheme}
+            onRetry={retry}
+          />
         </SafeAreaView>
+
+        {/* Outside the safe area so it lines up exactly with the full-screen native splash. */}
+        {launchState !== 'done' && (
+          <LaunchScreen
+            ready={launchState === 'ready'}
+            accentColor={THEME_MAP.mint.accent}
+            onHidden={handleLaunchHidden}
+          />
+        )}
       </View>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: SPLASH_BACKGROUND,
+  },
+});
