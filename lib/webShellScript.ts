@@ -9,10 +9,10 @@
  */
 export const WEB_SHELL_SCRIPT = `
 (function () {
-  if (window.PeacefulQuranApp) return; // Already set up for this page.
+  if (window.SukoonApp) return; // Already set up for this page.
   // Lets the website know it runs inside this app build (it then uses history entries for
   // drawers, so the Android back button closes them).
-  window.PeacefulQuranApp = { version: 2 };
+  window.SukoonApp = { version: 2 };
 
   function post(message) {
     if (window.ReactNativeWebView) {

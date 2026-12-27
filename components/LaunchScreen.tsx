@@ -91,7 +91,7 @@ export function LaunchScreen({ ready, accentColor, onHidden }: LaunchScreenProps
   return (
     <Animated.View
       style={[styles.container, { opacity, pointerEvents: ready ? 'none' : 'auto' }]}
-      accessibilityLabel="Loading Peaceful Quran">
+      accessibilityLabel="Loading Sukoon">
       <Animated.Image
         source={SPLASH_IMAGE}
         resizeMode="contain"

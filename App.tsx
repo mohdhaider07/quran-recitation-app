@@ -148,7 +148,7 @@ export default function App() {
             cacheMode="LOAD_DEFAULT"
             // Pull-to-refresh is provided by WEB_SHELL_SCRIPT on both platforms.
             pullToRefreshEnabled={false}
-            accessibilityLabel="Peaceful Quran App"
+            accessibilityLabel="Sukoon App"
           />
 
           <OfflineScreen
