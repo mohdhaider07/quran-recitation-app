@@ -11,11 +11,12 @@
     "web": "expo start --web"
   },
   "dependencies": {
+    "@expo/dom-webview": "~57.0.1",
     "agent-cli-detector": "0.1.2",
-    "expo": "~57.0.22",
+    "expo": "~57.0.34",
     "expo-av": "^16.0.8",
-    "expo-dev-client": "~57.0.19",
-    "expo-splash-screen": "~57.0.9",
+    "expo-dev-client": "~57.0.22",
+    "expo-splash-screen": "~57.0.12",
     "expo-status-bar": "~57.0.1",
     "nativewind": "latest",
     "react": "19.2.3",

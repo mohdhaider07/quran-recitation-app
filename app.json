@@ -18,7 +18,8 @@
           "backgroundColor": "#f0fdfa",
           "imageWidth": 200
         }
-      ]
+      ],
+      "./plugins/withLocalExpoMaven"
     ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",

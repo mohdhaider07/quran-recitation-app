@@ -1,2 +1,6 @@
 allowBuilds:
   unrs-resolver: true
+# pnpm 11 (used by EAS) reads settings here rather than from .npmrc.
+nodeLinker: hoisted
+# Match the EAS build servers, which reject packages published less than a day ago.
+minimumReleaseAge: 1440
