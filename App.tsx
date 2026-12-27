@@ -1,19 +1,11 @@
 import './global.css';
 import React, { useRef, useState, useCallback } from 'react';
-import {
-  View,
-  Platform,
-  BackHandler,
-  StyleSheet,
-  AppState,
-  type AppStateStatus,
-} from 'react-native';
+import { View, Platform, BackHandler, StyleSheet } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 import type { WebViewErrorEvent } from 'react-native-webview/lib/WebViewTypes';
-import { Audio } from 'expo-av';
 
 import { LaunchScreen, SPLASH_BACKGROUND } from './components/LaunchScreen';
 import { OfflineScreen } from './components/OfflineScreen';
@@ -128,143 +120,9 @@ export default function App() {
     return () => subscription.remove();
   }, []);
 
-  // Native Audio player refs
-  const soundRef = useRef<Audio.Sound | null>(null);
-  const playlistRef = useRef<any[]>([]);
-  const currentIndexRef = useRef<number>(0);
-  const isPlayingRef = useRef<boolean>(false);
-  const currentTimeRef = useRef<number>(0);
-  const durationRef = useRef<number>(0);
-  const isMutedRef = useRef<boolean>(false);
-  const volumeRef = useRef<number>(0.8);
-
-  // Configure audio mode on mount
-  React.useEffect(() => {
-    const setupAudio = async () => {
-      try {
-        await Audio.setAudioModeAsync({
-          staysActiveInBackground: true,
-          shouldDuckAndroid: true,
-          playThroughEarpieceAndroid: false,
-        });
-      } catch (e) {
-        console.warn('Failed to setup Audio mode:', e);
-      }
-    };
-    setupAudio();
-    return () => {
-      if (soundRef.current) {
-        soundRef.current.unloadAsync();
-      }
-    };
-  }, []);
-
-  const sendEventToWebView = useCallback((type: string, payload: any) => {
-    if (webViewRef.current) {
-      const jsStr = `
-        if (window.onNativeAudioEvent) {
-          window.onNativeAudioEvent(JSON.stringify({
-            type: ${JSON.stringify(type)},
-            payload: ${JSON.stringify(payload)}
-          }));
-        }
-        true;
-      `;
-      webViewRef.current.injectJavaScript(jsStr);
-    }
-  }, []);
-
-  const sendSyncState = useCallback(() => {
-    sendEventToWebView('SYNC_STATE', {
-      currentIndex: currentIndexRef.current,
-      isPlaying: isPlayingRef.current,
-      currentTime: currentTimeRef.current,
-      duration: durationRef.current,
-    });
-  }, [sendEventToWebView]);
-
-  const onPlaybackStatusUpdate = (status: any) => {
-    if (!status.isLoaded) {
-      if (status.error) {
-        console.error(`Native playback error: ${status.error}`);
-      }
-      return;
-    }
-
-    currentTimeRef.current = status.positionMillis / 1000;
-    durationRef.current = (status.durationMillis || 0) / 1000;
-    isPlayingRef.current = status.isPlaying;
-
-    sendEventToWebView('TIME_UPDATE', { currentTime: currentTimeRef.current });
-    if (status.durationMillis) {
-      sendEventToWebView('DURATION_CHANGE', { duration: durationRef.current });
-    }
-
-    if (status.didJustFinish) {
-      handleTrackFinished();
-    }
-  };
-
-  const handleTrackFinished = async () => {
-    const nextIndex = currentIndexRef.current + 1;
-    if (nextIndex < playlistRef.current.length) {
-      currentIndexRef.current = nextIndex;
-      sendEventToWebView('TRACK_CHANGE', { index: nextIndex });
-      await playTrackAtIndex(nextIndex);
-    } else {
-      isPlayingRef.current = false;
-      sendEventToWebView('PLAYBACK_STATUS', { isPlaying: false });
-    }
-  };
-
-  const playTrackAtIndex = async (index: number) => {
-    try {
-      if (soundRef.current) {
-        await soundRef.current.unloadAsync();
-        soundRef.current = null;
-      }
-
-      const ayah = playlistRef.current[index];
-      if (!ayah || !ayah.audio) {
-        console.warn(`No audio URL for index ${index}`);
-        return;
-      }
-
-      const { sound } = await Audio.Sound.createAsync(
-        { uri: ayah.audio },
-        {
-          shouldPlay: isPlayingRef.current,
-          volume: isMutedRef.current ? 0 : volumeRef.current,
-        },
-        onPlaybackStatusUpdate
-      );
-
-      soundRef.current = sound;
-    } catch (error) {
-      console.error('Failed to load/play native audio track:', error);
-    }
-  };
-
-  // ─── AppState: sync state after screen unlock ───────────────────────────
-  const appStateRef = React.useRef<AppStateStatus>(AppState.currentState);
-  React.useEffect(() => {
-    const subscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
-      const wasBackground = appStateRef.current.match(/inactive|background/);
-      const isNowActive = nextState === 'active';
-
-      if (wasBackground && isNowActive && webViewRef.current) {
-        sendSyncState();
-      }
-
-      appStateRef.current = nextState;
-    });
-
-    return () => subscription.remove();
-  }, [sendSyncState]);
-  // ─────────────────────────────────────────────────────────────────────────
-
-  // Handle message from the WebView
-  const handleMessage = async (event: WebViewMessageEvent) => {
+  // ─── Messages from WEB_SHELL_SCRIPT ────────────────────────────────────────
+  // All audio plays inside the WebView; the page only reports readiness and its theme.
+  const handleMessage = (event: WebViewMessageEvent) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
       if (data.type === 'PAGE_READY') {
@@ -273,60 +131,6 @@ export default function App() {
         // Find matching theme configuration, fallback to dark/mint if unknown
         const key = data.theme || 'mint';
         setThemeKey(THEME_MAP[key] ? key : data.isDark ? 'dark' : 'mint');
-      } else if (data.type === 'WEB_READY') {
-        sendSyncState();
-      } else if (data.type === 'SET_PLAYLIST') {
-        const { ayahs, currentIndex, isPlaying, volume, isMuted } = data.payload;
-
-        volumeRef.current = volume ?? volumeRef.current;
-        isMutedRef.current = isMuted ?? isMutedRef.current;
-        isPlayingRef.current = isPlaying ?? isPlayingRef.current;
-
-        const isSamePlaylist =
-          playlistRef.current.length === ayahs.length &&
-          playlistRef.current[0]?.audio === ayahs[0]?.audio;
-
-        playlistRef.current = ayahs;
-
-        if (!isSamePlaylist || currentIndexRef.current !== currentIndex) {
-          currentIndexRef.current = currentIndex;
-          await playTrackAtIndex(currentIndex);
-        } else {
-          // Playlist and track are same, just sync play/pause status
-          if (soundRef.current) {
-            if (isPlayingRef.current) {
-              await soundRef.current.playAsync();
-            } else {
-              await soundRef.current.pauseAsync();
-            }
-          }
-        }
-      } else if (data.type === 'PLAY') {
-        isPlayingRef.current = true;
-        sendEventToWebView('PLAYBACK_STATUS', { isPlaying: true });
-        if (soundRef.current) {
-          await soundRef.current.playAsync();
-        } else {
-          await playTrackAtIndex(currentIndexRef.current);
-        }
-      } else if (data.type === 'PAUSE') {
-        isPlayingRef.current = false;
-        sendEventToWebView('PLAYBACK_STATUS', { isPlaying: false });
-        if (soundRef.current) {
-          await soundRef.current.pauseAsync();
-        }
-      } else if (data.type === 'SEEK') {
-        const { time } = data.payload;
-        if (soundRef.current) {
-          await soundRef.current.setPositionAsync(time * 1000);
-        }
-      } else if (data.type === 'SET_VOLUME') {
-        const { volume, isMuted } = data.payload;
-        volumeRef.current = volume;
-        isMutedRef.current = isMuted;
-        if (soundRef.current) {
-          await soundRef.current.setVolumeAsync(isMuted ? 0 : volume);
-        }
       }
     } catch (e) {
       console.warn('Failed to parse WebView message:', e);
