@@ -1,25 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Animated, Image, Pressable, StyleSheet, Text } from 'react-native';
-import { SPLASH_IMAGE } from './LaunchScreen';
+import { SPLASH_BACKGROUND, SPLASH_IMAGE } from './LaunchScreen';
 
 interface OfflineScreenProps {
   visible: boolean;
   retrying: boolean;
-  backgroundColor: string;
   accentColor: string;
-  isDark: boolean;
   onRetry: () => void;
 }
 
 /** Shown over the WebView instead of its built-in error page when the website can't be reached. */
-export function OfflineScreen({
-  visible,
-  retrying,
-  backgroundColor,
-  accentColor,
-  isDark,
-  onRetry,
-}: OfflineScreenProps) {
+export function OfflineScreen({ visible, retrying, accentColor, onRetry }: OfflineScreenProps) {
   const [opacity] = useState(() => new Animated.Value(0));
   // Stays mounted while fading out after `visible` turns false.
   const [mounted, setMounted] = useState(visible);
@@ -41,17 +32,10 @@ export function OfflineScreen({
 
   return (
     <Animated.View
-      style={[
-        styles.container,
-        { backgroundColor, opacity, pointerEvents: visible ? 'auto' : 'none' },
-      ]}>
+      style={[styles.container, { opacity, pointerEvents: visible ? 'auto' : 'none' }]}>
       <Image source={SPLASH_IMAGE} resizeMode="contain" fadeDuration={0} style={styles.logo} />
-      <Text style={[styles.title, { color: isDark ? '#f8fafc' : '#0f172a' }]}>
-        Couldn&apos;t connect
-      </Text>
-      <Text style={[styles.message, { color: isDark ? '#94a3b8' : '#64748b' }]}>
-        Check your internet connection and try again.
-      </Text>
+      <Text style={styles.title}>Couldn&apos;t connect</Text>
+      <Text style={styles.message}>Check your internet connection and try again.</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Try again"
@@ -77,6 +61,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 32,
+    backgroundColor: SPLASH_BACKGROUND,
   },
   logo: {
     width: 120,
@@ -87,12 +72,14 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     marginBottom: 8,
+    color: '#0f172a',
   },
   message: {
     fontSize: 15,
     lineHeight: 22,
     textAlign: 'center',
     marginBottom: 24,
+    color: '#64748b',
   },
   button: {
     minWidth: 160,

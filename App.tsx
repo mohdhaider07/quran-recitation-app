@@ -1,4 +1,3 @@
-import './global.css';
 import React, { useRef, useState, useCallback } from 'react';
 import { View, Platform, BackHandler, StyleSheet } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
@@ -21,19 +20,8 @@ const READY_FALLBACK_MS = 2500;
 /** Never keep the launch screen up longer than this. */
 const LAUNCH_TIMEOUT_MS = 15000;
 
-// Theme configuration mapping matching variables in globals.css
-const THEME_MAP: Record<
-  string,
-  { bg: string; statusStyle: 'dark-content' | 'light-content'; accent: string }
-> = {
-  mint: { bg: '#f0fdfa', statusStyle: 'dark-content', accent: '#0d9488' },
-  pearl: { bg: '#f8fafc', statusStyle: 'dark-content', accent: '#059669' },
-  cream: { bg: '#fffbeb', statusStyle: 'dark-content', accent: '#d97706' },
-  lavender: { bg: '#faf5ff', statusStyle: 'dark-content', accent: '#9333ea' },
-  sand: { bg: '#fff7ed', statusStyle: 'dark-content', accent: '#ea580c' },
-  rose: { bg: '#fff1f2', statusStyle: 'dark-content', accent: '#e11d48' },
-  dark: { bg: '#020617', statusStyle: 'light-content', accent: '#10b981' },
-};
+/** The website's primary colour (`--primary-start` in its globals.css). */
+const ACCENT_COLOR = '#0d9488';
 
 export default function App() {
   const webViewRef = useRef<WebView>(null);
@@ -41,9 +29,6 @@ export default function App() {
   const canGoBackRef = useRef(false);
   // Changing the key mounts a fresh WebView (retry after an error, or a crashed renderer).
   const [webViewKey, setWebViewKey] = useState(0);
-  const [themeKey, setThemeKey] = useState('mint');
-  const theme = THEME_MAP[themeKey] ?? THEME_MAP.mint;
-  const isDarkTheme = theme.statusStyle === 'light-content';
 
   // ─── Launch screen ─────────────────────────────────────────────────────────
   // 'loading' until the website reports that it painted, 'ready' while the launch screen fades
@@ -121,17 +106,11 @@ export default function App() {
   }, []);
 
   // ─── Messages from WEB_SHELL_SCRIPT ────────────────────────────────────────
-  // All audio plays inside the WebView; the page only reports readiness and its theme.
+  // All audio plays inside the WebView; the page only reports that it is ready.
   const handleMessage = (event: WebViewMessageEvent) => {
     try {
       const data = JSON.parse(event.nativeEvent.data);
-      if (data.type === 'PAGE_READY') {
-        handlePageReady();
-      } else if (data.type === 'THEME_CHANGE') {
-        // Find matching theme configuration, fallback to dark/mint if unknown
-        const key = data.theme || 'mint';
-        setThemeKey(THEME_MAP[key] ? key : data.isDark ? 'dark' : 'mint');
-      }
+      if (data.type === 'PAGE_READY') handlePageReady();
     } catch (e) {
       console.warn('Failed to parse WebView message:', e);
     }
@@ -139,14 +118,14 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <View style={[styles.root, { backgroundColor: theme.bg }]}>
-        <StatusBar style={isDarkTheme ? 'light' : 'dark'} />
+      <View style={styles.root}>
+        <StatusBar style="dark" />
         <SafeAreaView style={styles.root}>
           <WebView
             key={webViewKey}
             ref={webViewRef}
             source={{ uri: APP_URL }}
-            style={[styles.root, { backgroundColor: theme.bg }]}
+            style={styles.root}
             injectedJavaScript={WEB_SHELL_SCRIPT}
             onMessage={handleMessage}
             onLoadEnd={handleLoadEnd}
@@ -175,9 +154,7 @@ export default function App() {
           <OfflineScreen
             visible={loadError}
             retrying={retrying}
-            backgroundColor={theme.bg}
-            accentColor={theme.accent}
-            isDark={isDarkTheme}
+            accentColor={ACCENT_COLOR}
             onRetry={retry}
           />
         </SafeAreaView>
@@ -186,7 +163,7 @@ export default function App() {
         {launchState !== 'done' && (
           <LaunchScreen
             ready={launchState === 'ready'}
-            accentColor={THEME_MAP.mint.accent}
+            accentColor={ACCENT_COLOR}
             onHidden={handleLaunchHidden}
           />
         )}

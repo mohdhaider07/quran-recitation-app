@@ -2,8 +2,7 @@
  * JavaScript injected into the website once each page has loaded. It makes the website behave
  * like an app and reports back to React Native through `window.ReactNativeWebView.postMessage`:
  *
- * - `PAGE_READY`   the page has painted and stopped changing, so the launch screen can fade out
- * - `THEME_CHANGE` the website's theme, used to colour the status bar area
+ * - `PAGE_READY` the page has painted and stopped changing, so the launch screen can fade out
  *
  * Android's WebView has no pull-to-refresh, so it is implemented here, inside the page, where it
  * can tell a pull at the top of the page apart from scrolling a drawer list or dragging a slider.
@@ -51,24 +50,6 @@ export const WEB_SHELL_SCRIPT = `
       'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
     );
   }
-
-  // ── Theme ────────────────────────────────────────────────────────────────
-  function sendThemeUpdate() {
-    var themeKey = document.body.getAttribute('data-theme') || 'mint';
-    post({
-      type: 'THEME_CHANGE',
-      theme: themeKey,
-      isDark: document.body.classList.contains('dark') || themeKey === 'dark'
-    });
-  }
-  sendThemeUpdate();
-  new MutationObserver(function (mutations) {
-    mutations.forEach(function (mutation) {
-      if (mutation.attributeName === 'data-theme' || mutation.attributeName === 'class') {
-        sendThemeUpdate();
-      }
-    });
-  }).observe(document.body, { attributes: true });
 
   // ── Launch readiness ─────────────────────────────────────────────────────
   // Waits until the page has stopped changing (hydration, restored settings) and a frame has
