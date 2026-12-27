@@ -34,7 +34,7 @@
         "backgroundColor": "#0d9488"
       },
       "backgroundColor": "#f0fdfa",
-      "package": "com.mohdhaider07.quranambience",
+      "package": "com.mohdhaider07.sukoon",
       "permissions": ["android.permission.WAKE_LOCK", "android.permission.FOREGROUND_SERVICE"],
       "intentFilters": [
         {
