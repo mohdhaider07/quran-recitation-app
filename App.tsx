@@ -13,7 +13,7 @@ import { WEB_SHELL_SCRIPT } from './lib/webShellScript';
 // Keep the native splash up until the identical JS launch screen is ready to take over.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const APP_URL = 'https://quran-ambience.vercel.app/';
+const APP_URL = 'https://oursukoon.vercel.app/';
 
 /** Reveal the page this long after it finished loading if it never reports `PAGE_READY`. */
 const READY_FALLBACK_MS = 2500;
