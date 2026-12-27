@@ -226,8 +226,8 @@ npx eas-cli credentials -p android
 
 | Field        | Value                                                                          |
 | ------------ | ------------------------------------------------------------------------------ |
-| File         | https://expo.dev/artifacts/eas/rrz4kaI-g1MVC-SI8INa6ASlU0ECG4470uXw6mdH5_U.aab |
-| Package name | `com.mohdhaider07.sukoon` (permanent, cannot be changed later)          |
+| File         | https://expo.dev/artifacts/eas/UmQdISLj10tLtN_-AjoPdOaXa3yfIHhT8rWj0gmPnmY.aab |
+| Package name | `com.mohdhaider07.sukoon` (permanent, cannot be changed later)                 |
 | Version name | `1.0.1`                                                                        |
 | Version code | `2`                                                                            |
 
